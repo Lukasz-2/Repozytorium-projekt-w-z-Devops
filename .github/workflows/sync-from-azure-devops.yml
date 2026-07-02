@@ -1,0 +1,33 @@
+name: Sync from Azure DevOps
+
+on:
+  schedule:
+    - cron: '0 * * * *'   # co godzinę
+  workflow_dispatch:        # możliwość ręcznego uruchomienia
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Mirror Azure DevOps → GitHub
+        env:
+          AZURE_DEVOPS_PAT: ${{ secrets.AZURE_DEVOPS_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Klonujemy źródłowe repozytorium z Azure DevOps jako lustrzaną kopię
+          git clone --mirror \
+            "https://t-komp:${AZURE_DEVOPS_PAT}@dev.azure.com/t-komp/tkomp-templates-test/_git/tkomp-templates-test" \
+            azure-mirror
+
+          cd azure-mirror
+
+          # Dodajemy GitHub jako zdalne repozytorium docelowe
+          git remote add github \
+            "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git"
+
+          # Synchronizujemy wszystkie gałęzie i tagi
+          git push github --force 'refs/heads/*:refs/heads/*'
+          git push github --force 'refs/tags/*:refs/tags/*'
